@@ -1,6 +1,6 @@
 # laravel-barcode
 
-> Part of **OzSuite**, open-source packages for Laravel Rust by Özkan Özcan. See [all OzSuite packages](https://github.com/ozkanozcan/laravel-rust-packages).
+> Part of **OzSuite**, open-source packages for Laravel Rust by Özkan Özcan. A community package, not an official Laravel package. See [all OzSuite packages](https://github.com/ozkanozcan/laravel-rust-packages).
 
 1D barcodes for [Laravel Rust](https://laravel.com/rust): Code 128, Code 39, Code 93, EAN-13, EAN-8, UPC-A,
 Interleaved 2 of 5 and Codabar as SVG and PNG, with typed validation errors, a config section, view functions and
