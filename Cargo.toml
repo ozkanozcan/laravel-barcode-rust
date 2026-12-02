@@ -1,0 +1,38 @@
+[package]
+name = "laravel-barcode"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.99"
+license = "MIT"
+authors = ["Özkan Özcan"]
+description = "OzSuite: 1D barcode generation for Laravel Rust: Code 128, Code 39, EAN, UPC, ITF and Codabar as SVG and PNG, with view functions and response helpers"
+repository = "https://github.com/ozkanozcan/laravel-barcode-rust"
+documentation = "https://docs.rs/laravel-barcode"
+readme = "README.md"
+keywords = ["laravel", "barcode", "code128", "ean13", "ozsuite"]
+categories = ["web-programming", "multimedia::images", "encoding"]
+include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "CHANGELOG.md", "LICENSE"]
+
+[features]
+default = ["laravel", "png", "minijinja"]
+# PNG output through the small `png` crate.
+png = ["dep:png"]
+# The Laravel Rust integration: config section, service provider, response helpers.
+laravel = ["dep:laravel-rust"]
+# Adds the `barcode(..)` function to the framework's MiniJinja views (needs `laravel`).
+minijinja = ["laravel", "laravel-rust/minijinja"]
+
+[dependencies]
+barcoders = { version = "2", default-features = false }
+laravel-rust = { version = "0.1", default-features = false, optional = true }
+png = { version = "0.18", optional = true }
+thiserror = "2"
+
+[dev-dependencies]
+axum = { version = "0.8", default-features = false }
+rxing = { version = "0.8", default-features = false, features = ["encoding_rs"] }
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+
+[[example]]
+name = "generate"
+required-features = ["laravel", "png"]
