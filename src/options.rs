@@ -131,6 +131,24 @@ pub enum Symbology {
 }
 
 impl Symbology {
+    /// Every symbology, in declaration order. Useful for pickers and exhaustive tests.
+    pub const ALL: &'static [Self] = &[
+        Self::Code128,
+        Self::Code128A,
+        Self::Code128B,
+        Self::Code128C,
+        Self::Code39,
+        Self::Code39Checksum,
+        Self::Code93,
+        Self::Ean13,
+        Self::Ean8,
+        Self::UpcA,
+        Self::Itf,
+        Self::ItfChecksum,
+        Self::Standard2of5,
+        Self::Codabar,
+    ];
+
     /// The short name used by `milon/barcode`.
     #[must_use]
     pub const fn as_str(self) -> &'static str {

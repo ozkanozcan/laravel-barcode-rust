@@ -73,6 +73,8 @@ Names follow `milon/barcode`; lowercase and descriptive aliases (`code128`, `ean
 | `S25` | `Standard2of5` | Digits. |
 | `CODABAR` | `Codabar` | `0-9 - $ : / . +`, optionally between start and stop characters `A` to `D` (`A` is used otherwise). |
 
+`Symbology::ALL` lists every type, for pickers and exhaustive tests.
+
 Not ported: Code 11, MSI, Postnet, Planet, RMS4CC, KIX, IMB, EAN supplements, UPC-E and the 2D types of `DNS2D` (use
 [`laravel-qrcode`](https://crates.io/crates/laravel-qrcode) for QR codes).
 

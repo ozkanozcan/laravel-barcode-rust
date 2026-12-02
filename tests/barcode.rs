@@ -401,3 +401,32 @@ mod png_output {
         );
     }
 }
+
+#[test]
+fn symbology_all_lists_every_variant_once_and_round_trips() {
+    // The exhaustive match fails to compile when a variant is added without updating `ALL`.
+    fn position(symbology: Symbology) -> usize {
+        match symbology {
+            Symbology::Code128 => 0,
+            Symbology::Code128A => 1,
+            Symbology::Code128B => 2,
+            Symbology::Code128C => 3,
+            Symbology::Code39 => 4,
+            Symbology::Code39Checksum => 5,
+            Symbology::Code93 => 6,
+            Symbology::Ean13 => 7,
+            Symbology::Ean8 => 8,
+            Symbology::UpcA => 9,
+            Symbology::Itf => 10,
+            Symbology::ItfChecksum => 11,
+            Symbology::Standard2of5 => 12,
+            Symbology::Codabar => 13,
+        }
+    }
+
+    assert_eq!(Symbology::ALL.len(), 14);
+    for (index, symbology) in Symbology::ALL.iter().enumerate() {
+        assert_eq!(position(*symbology), index);
+        assert_eq!(symbology.as_str().parse::<Symbology>().unwrap(), *symbology);
+    }
+}
