@@ -13,16 +13,103 @@ use barcoders::sym::tf::TF;
 use crate::error::{Error, Result};
 use crate::options::Symbology;
 
-/// An encoded barcode: the bar pattern and the text a person can read below it.
+/// An encoded barcode: the bar or module pattern and the text a person can read below it.
+///
+/// One-dimensional codes are a row of modules ([`modules`](Self::modules), `true` for a bar).
+/// Four-state codes (POSTNET, PLANET, RMS4CC, KIX, IMB, PHARMA2T) put one bar in every second
+/// module, so [`modules`](Self::modules) marks where the bars are. Two-dimensional codes are a
+/// grid stored row by row: [`columns`](Self::columns) modules per row, [`rows`](Self::rows) rows.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Encoded {
     modules: Vec<bool>,
     text: String,
+    shape: Shape,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum Shape {
+    /// Full height bars.
+    Linear,
+    /// One span per module; only modules that hold a bar are drawn.
+    Bars(Vec<Span>),
+    /// A grid with this many modules per row.
+    #[cfg_attr(
+        not(any(feature = "qrcode", feature = "pdf417", feature = "datamatrix")),
+        allow(dead_code)
+    )]
+    Matrix { columns: usize },
+}
+
+/// The vertical extent of a bar, in twelfths of the bar height counted from the top.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct Span {
+    pub(crate) top: u8,
+    pub(crate) bottom: u8,
+}
+
+impl Span {
+    pub(crate) const FULL: Self = Self::new(0, 12);
+    pub(crate) const ASCENDER: Self = Self::new(0, 8);
+    pub(crate) const DESCENDER: Self = Self::new(4, 12);
+    pub(crate) const TRACKER: Self = Self::new(4, 8);
+    pub(crate) const SHORT: Self = Self::new(7, 12);
+    pub(crate) const UPPER: Self = Self::new(0, 6);
+    pub(crate) const LOWER: Self = Self::new(6, 12);
+
+    const fn new(top: u8, bottom: u8) -> Self {
+        Self { top, bottom }
+    }
 }
 
 impl Encoded {
+    pub(crate) fn linear(modules: Vec<bool>, text: String) -> Self {
+        Self {
+            modules,
+            text,
+            shape: Shape::Linear,
+        }
+    }
+
+    /// A four-state pattern: bars with their spans, one narrow space between neighbours.
+    pub(crate) fn bars(bars: &[Span], text: String) -> Self {
+        let mut modules = Vec::with_capacity(bars.len() * 2);
+        let mut spans = Vec::with_capacity(bars.len() * 2);
+
+        for (index, bar) in bars.iter().enumerate() {
+            if index > 0 {
+                modules.push(false);
+                spans.push(Span::FULL);
+            }
+
+            modules.push(true);
+            spans.push(*bar);
+        }
+
+        Self {
+            modules,
+            text,
+            shape: Shape::Bars(spans),
+        }
+    }
+
+    #[cfg_attr(
+        not(any(feature = "qrcode", feature = "pdf417", feature = "datamatrix")),
+        allow(dead_code)
+    )]
+    pub(crate) fn matrix(modules: Vec<bool>, columns: usize, text: String) -> Self {
+        Self {
+            modules,
+            text,
+            shape: Shape::Matrix { columns },
+        }
+    }
+
+    pub(crate) const fn shape(&self) -> &Shape {
+        &self.shape
+    }
+
     /// The pattern, one entry per module (the narrowest bar), `true` for a bar and `false` for a
-    /// space. Quiet zones are not included.
+    /// space. Quiet zones are not included. For two-dimensional codes the entries are row by row.
     #[must_use]
     pub fn modules(&self) -> &[bool] {
         &self.modules
@@ -33,6 +120,30 @@ impl Encoded {
     pub fn text(&self) -> &str {
         &self.text
     }
+
+    /// Whether this is a two-dimensional grid (QR code, PDF417, Data Matrix).
+    #[must_use]
+    pub const fn is_matrix(&self) -> bool {
+        matches!(self.shape, Shape::Matrix { .. })
+    }
+
+    /// Modules per row: the pattern length for one-dimensional codes, the grid width for matrices.
+    #[must_use]
+    pub const fn columns(&self) -> usize {
+        match self.shape {
+            Shape::Matrix { columns } => columns,
+            _ => self.modules.len(),
+        }
+    }
+
+    /// Rows of modules: 1 for one-dimensional codes, the grid height for matrices.
+    #[must_use]
+    pub const fn rows(&self) -> usize {
+        match self.shape {
+            Shape::Matrix { columns } if columns > 0 => self.modules.len() / columns,
+            _ => 1,
+        }
+    }
 }
 
 const CODE39_CHARS: &str = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ-. $/+%";
@@ -40,31 +151,49 @@ const CODE128_A: char = '\u{00C0}';
 const CODE128_B: char = '\u{0181}';
 const CODE128_C: char = '\u{0106}';
 
-pub(crate) fn encode(symbology: Symbology, data: &str) -> Result<Encoded> {
+pub(crate) fn encode(symbology: Symbology, data: &str, ecc: crate::options::EccLevel) -> Result<Encoded> {
+    use crate::{fourstate, gs1, matrix, more};
+
     let (pattern, text) = match symbology {
         Symbology::Code128 => code128(symbology, data, None)?,
         Symbology::Code128A => code128(symbology, data, Some(Set::A))?,
         Symbology::Code128B => code128(symbology, data, Some(Set::B))?,
         Symbology::Code128C => code128(symbology, data, Some(Set::C))?,
-        Symbology::Code39 | Symbology::Code39Checksum => code39(symbology, data)?,
+        Symbology::Code39
+        | Symbology::Code39Checksum
+        | Symbology::Code39Extended
+        | Symbology::Code39ExtendedChecksum => code39(symbology, data)?,
         Symbology::Code93 => code93(data)?,
         Symbology::Ean13 => ean13(symbology, data, false)?,
         Symbology::UpcA => ean13(symbology, data, true)?,
         Symbology::Ean8 => ean8(data)?,
         Symbology::Itf | Symbology::ItfChecksum => itf(symbology, data)?,
-        Symbology::Standard2of5 => standard_2of5(data)?,
+        Symbology::Standard2of5 | Symbology::Standard2of5Checksum => standard_2of5(symbology, data)?,
         Symbology::Codabar => codabar(data)?,
+        Symbology::Ean2 | Symbology::Ean5 => return more::ean_supplement(symbology, data),
+        Symbology::UpcE => return more::upc_e(data),
+        Symbology::Msi | Symbology::MsiChecksum => return more::msi(symbology, data),
+        Symbology::Code11 => return more::code11(data),
+        Symbology::Pharmacode => return more::pharmacode(data),
+        Symbology::Gs1128 => gs1::encode(data)?,
+        Symbology::Pharmacode2Track => return fourstate::pharmacode_two_track(data),
+        Symbology::Postnet | Symbology::Planet => return fourstate::postal(symbology, data),
+        Symbology::Rms4cc | Symbology::Kix => return fourstate::royal_mail(symbology, data),
+        Symbology::Imb => return fourstate::intelligent_mail(data),
+        Symbology::QrCode | Symbology::Pdf417 | Symbology::DataMatrix => {
+            return matrix::encode(symbology, data, ecc);
+        }
     };
 
-    Ok(Encoded {
-        modules: pattern.into_iter().map(|module| module == 1).collect(),
+    Ok(Encoded::linear(
+        pattern.into_iter().map(|module| module == 1).collect(),
         text,
-    })
+    ))
 }
 
-type Output = (Vec<u8>, String);
+pub(crate) type Output = (Vec<u8>, String);
 
-fn library(error: barcoders::error::Error) -> Error {
+pub(crate) fn library(error: barcoders::error::Error) -> Error {
     Error::Encode(error.to_string())
 }
 
@@ -181,32 +310,88 @@ fn auto_code128(characters: &[char]) -> String {
 }
 
 fn code39(symbology: Symbology, data: &str) -> Result<Output> {
-    let upper = data.to_ascii_uppercase();
+    let extended = matches!(symbology, Symbology::Code39Extended | Symbology::Code39ExtendedChecksum);
+    let checksum = matches!(symbology, Symbology::Code39Checksum | Symbology::Code39ExtendedChecksum);
 
-    if upper.is_empty() {
+    if data.is_empty() {
         return Err(length(symbology, 0, "at least 1 character"));
     }
 
-    for (position, character) in upper.chars().enumerate() {
-        if !CODE39_CHARS.contains(character) {
-            return Err(Error::InvalidCharacter {
-                symbology,
-                character,
-                position,
-            });
+    // What is drawn: the data itself, or for extended Code 39 its two-character expansion.
+    let (drawn, mut text) = if extended {
+        (extended_code39(symbology, data)?, data.to_owned())
+    } else {
+        let upper = data.to_ascii_uppercase();
+
+        for (position, character) in upper.chars().enumerate() {
+            if !CODE39_CHARS.contains(character) {
+                return Err(Error::InvalidCharacter {
+                    symbology,
+                    character,
+                    position,
+                });
+            }
+        }
+
+        (upper.clone(), upper)
+    };
+
+    let mut drawn = drawn;
+
+    if checksum {
+        let sum: usize = drawn.chars().filter_map(|character| CODE39_CHARS.find(character)).sum();
+        let check = CODE39_CHARS.chars().nth(sum % 43);
+
+        drawn.extend(check);
+        text.extend(check);
+    }
+
+    let pattern = Code39::new(&drawn).map_err(library)?.encode();
+
+    Ok((pattern, text))
+}
+
+/// Full ASCII Code 39: every character outside the base set becomes a `$`, `%`, `/` or `+` prefix
+/// followed by a letter.
+fn extended_code39(symbology: Symbology, data: &str) -> Result<String> {
+    let mut out = String::with_capacity(data.len() * 2);
+
+    for (position, character) in data.chars().enumerate() {
+        let code = u32::from(character);
+        let pair = |prefix: char, base: char, offset: u32| {
+            char::from_u32(u32::from(base) + offset).map(|letter| [prefix, letter])
+        };
+
+        let encoded: Option<[char; 2]> = match code {
+            0 => pair('%', 'U', 0),
+            1..=26 => pair('$', 'A', code - 1),
+            27..=31 => pair('%', 'A', code - 27),
+            33..=44 => pair('/', 'A', code - 33),
+            47 => pair('/', 'O', 0),
+            58 => pair('/', 'Z', 0),
+            59..=63 => pair('%', 'F', code - 59),
+            64 => pair('%', 'V', 0),
+            91..=95 => pair('%', 'K', code - 91),
+            96 => pair('%', 'W', 0),
+            97..=122 => pair('+', 'A', code - 97),
+            123..=127 => pair('%', 'P', code - 123),
+            _ => None,
+        };
+
+        match encoded {
+            Some(chars) => out.extend(chars),
+            None if matches!(character, ' ' | '-' | '.' | '0'..='9' | 'A'..='Z') => out.push(character),
+            None => {
+                return Err(Error::InvalidCharacter {
+                    symbology,
+                    character,
+                    position,
+                });
+            }
         }
     }
 
-    let mut text = upper;
-
-    if symbology == Symbology::Code39Checksum {
-        let sum: usize = text.chars().filter_map(|character| CODE39_CHARS.find(character)).sum();
-        text.extend(CODE39_CHARS.chars().nth(sum % 43));
-    }
-
-    let pattern = Code39::new(&text).map_err(library)?.encode();
-
-    Ok((pattern, text))
+    Ok(out)
 }
 
 fn code93(data: &str) -> Result<Output> {
@@ -272,11 +457,15 @@ fn itf(symbology: Symbology, data: &str) -> Result<Output> {
     Ok((pattern, text))
 }
 
-fn standard_2of5(data: &str) -> Result<Output> {
-    let digits = digits(Symbology::Standard2of5, data)?;
+fn standard_2of5(symbology: Symbology, data: &str) -> Result<Output> {
+    let mut digits = digits(symbology, data)?;
 
     if digits.is_empty() {
-        return Err(length(Symbology::Standard2of5, 0, "at least 1 digit"));
+        return Err(length(symbology, 0, "at least 1 digit"));
+    }
+
+    if symbology == Symbology::Standard2of5Checksum {
+        digits.push(gs1_check_digit(&digits));
     }
 
     let text: String = digits.iter().map(|digit| char::from(b'0' + digit)).collect();
@@ -330,7 +519,7 @@ fn codabar(data: &str) -> Result<Output> {
 
 /// Parses digits and, for the EAN family, verifies or appends the check digit. `base` is the
 /// number of digits without the check digit.
-fn checked_digits(symbology: Symbology, data: &str, base: usize) -> Result<Vec<u8>> {
+pub(crate) fn checked_digits(symbology: Symbology, data: &str, base: usize) -> Result<Vec<u8>> {
     let mut digits = digits(symbology, data)?;
 
     match digits.len() {
@@ -365,7 +554,7 @@ fn checked_digits(symbology: Symbology, data: &str, base: usize) -> Result<Vec<u
     Ok(digits)
 }
 
-fn digits(symbology: Symbology, data: &str) -> Result<Vec<u8>> {
+pub(crate) fn digits(symbology: Symbology, data: &str) -> Result<Vec<u8>> {
     data.chars()
         .enumerate()
         .map(|(position, character)| {
@@ -382,7 +571,7 @@ fn digits(symbology: Symbology, data: &str) -> Result<Vec<u8>> {
         .collect()
 }
 
-fn ascii(symbology: Symbology, data: &str, limit: u32) -> Result<Vec<char>> {
+pub(crate) fn ascii(symbology: Symbology, data: &str, limit: u32) -> Result<Vec<char>> {
     data.chars()
         .enumerate()
         .map(|(position, character)| {
@@ -411,7 +600,7 @@ pub(crate) fn gs1_check_digit(digits: &[u8]) -> u8 {
     u8::try_from((10 - sum % 10) % 10).unwrap_or(0)
 }
 
-const fn length(symbology: Symbology, length: usize, expected: &'static str) -> Error {
+pub(crate) const fn length(symbology: Symbology, length: usize, expected: &'static str) -> Error {
     Error::InvalidLength {
         symbology,
         length,

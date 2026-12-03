@@ -3,7 +3,7 @@
 
 use laravel::foundation::ApplicationBuilder;
 use laravel::testing::prelude::*;
-use laravel_barcode::{BarcodeConfig, BarcodeFactory, BarcodeServiceProvider, Color, Symbology};
+use laravel_barcode::{BarcodeConfig, BarcodeFactory, BarcodeServiceProvider, Color, EccLevel, Symbology};
 
 fn configure() -> ApplicationBuilder {
     Application::configure()
@@ -29,6 +29,9 @@ async fn the_config_section_has_the_documented_defaults() {
     assert_eq!(section.foreground, Color::BLACK);
     assert_eq!(section.background, Color::WHITE);
     assert!(section.show_text);
+    assert_eq!(section.matrix_quiet_zone, None);
+    assert_eq!(section.module_height, None);
+    assert_eq!(section.ecc_level, EccLevel::M);
 }
 
 #[laravel::test]
@@ -61,6 +64,30 @@ async fn the_config_section_reads_the_environment() {
     assert!(!svg.contains("<text"));
 }
 
+#[laravel::test]
+async fn two_dimensional_settings_come_from_the_environment() {
+    let app = configure()
+        .with_envs([
+            ("BARCODE_TYPE", "QRCODE"),
+            ("BARCODE_WIDTH", "3"),
+            ("BARCODE_MARGIN_2D", "2"),
+            ("BARCODE_MODULE_HEIGHT", "5"),
+            ("BARCODE_ECC", "H"),
+        ])
+        .create();
+    let section = app.config().section::<BarcodeConfig>().clone();
+
+    assert_eq!(section.symbology, Symbology::QrCode);
+    assert_eq!(section.matrix_quiet_zone, Some(2));
+    assert_eq!(section.module_height, Some(5));
+    assert_eq!(section.ecc_level, EccLevel::H);
+
+    // 21 modules + 2 x 2 quiet zone = 25 modules at 3 x 5 pixels.
+    let svg = section.builder().svg("HELLO").unwrap();
+
+    assert!(svg.contains("width=\"75\" height=\"125\""), "{svg}");
+}
+
 #[laravel::test(app = create)]
 async fn the_factory_is_resolved_and_applies_the_config(app: Application) -> laravel::Result<()> {
     let factory = app.resolve::<BarcodeFactory>().await;
@@ -86,6 +113,22 @@ async fn the_svg_response_has_the_right_content_type_and_body(app: Application) 
         .map_err(|error| laravel::Error::from(std::io::Error::other(error)))?;
 
     assert!(body.starts_with(b"<?xml"));
+
+    Ok(())
+}
+
+#[laravel::test(app = create)]
+async fn the_html_response_has_the_right_content_type(app: Application) -> laravel::Result<()> {
+    let factory = app.resolve::<BarcodeFactory>().await;
+    let response = factory.make_for(Symbology::Ean13).html_response("4006381333931")?;
+
+    assert_eq!(response.headers()["content-type"], "text/html; charset=utf-8");
+
+    let body = axum::body::to_bytes(response.into_http().into_body(), usize::MAX)
+        .await
+        .map_err(|error| laravel::Error::from(std::io::Error::other(error)))?;
+
+    assert!(body.starts_with(b"<div style=\"font-size:0;position:relative;"));
 
     Ok(())
 }
@@ -140,6 +183,40 @@ mod views {
         let html = view("bc::demo", ()).render()?.into_string();
 
         assert!(html.contains("<img src=\"data:image/svg+xml;base64,"), "{html}");
+
+        Ok(())
+    }
+
+    #[cfg(all(feature = "qrcode", feature = "pdf417", feature = "datamatrix", feature = "png"))]
+    #[laravel::test(app = with_views)]
+    async fn the_two_dimensional_functions_render(app: Application) -> laravel::Result<()> {
+        let _ = &app;
+        let html = view("bc::two_d", ()).render()?.into_string();
+
+        // QR code at 4 px: (25 + 8) * 4 = 132 pixels, in the requested color.
+        assert!(html.contains("width=\"132\" height=\"132\""), "{html}");
+        assert!(html.contains("fill=\"#003366\""));
+        assert!(html.contains("<img src=\"data:image/svg+xml;base64,"));
+        assert!(html.contains("position:absolute"), "barcode_html");
+        assert!(
+            html.contains("<img src=\"data:image/png;base64,iVBORw0KGgo"),
+            "barcode_png"
+        );
+        assert_eq!(
+            html.matches("<svg ").count(),
+            4,
+            "qrcode, datamatrix, pdf417 and barcode(type=QRCODE)"
+        );
+        assert!(!html.contains("&lt;svg"));
+
+        Ok(())
+    }
+
+    #[laravel::test(app = with_views)]
+    async fn a_fixed_type_function_rejects_the_type_argument(app: Application) -> laravel::Result<()> {
+        let _ = &app;
+
+        assert!(view("bc::bad_type", ()).render().is_err());
 
         Ok(())
     }

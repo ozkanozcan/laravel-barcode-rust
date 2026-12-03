@@ -1,20 +1,26 @@
 [package]
 name = "laravel-barcode"
-version = "0.1.2"
+version = "0.2.0"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
 authors = ["Özkan Özcan"]
-description = "OzSuite: 1D barcode generation for Laravel Rust: Code 128, Code 39, EAN, UPC, ITF and Codabar as SVG and PNG, with view functions and response helpers"
+description = "OzSuite: barcode generation for Laravel Rust, 1D (Code 128, Code 39, EAN, UPC, ITF, MSI, postal and more) and 2D (QR code, PDF417, Data Matrix) as SVG, PNG and HTML, with view functions and response helpers"
 repository = "https://github.com/ozkanozcan/laravel-barcode-rust"
 documentation = "https://docs.rs/laravel-barcode"
 readme = "README.md"
-keywords = ["laravel", "barcode", "code128", "ean13", "ozsuite"]
+keywords = ["laravel", "barcode", "qrcode", "ean13", "ozsuite"]
 categories = ["web-programming", "multimedia::images", "encoding"]
-include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "CHANGELOG.md", "LICENSE"]
+include = ["src/**", "examples/**", "tests/**", "Cargo.toml", "README.md", "CHANGELOG.md", "LICENSE", "NOTICE"]
 
 [features]
-default = ["laravel", "png", "minijinja"]
+default = ["laravel", "png", "minijinja", "qrcode", "pdf417", "datamatrix"]
+# QR codes through the `qrcode` crate (MIT or Apache-2.0).
+qrcode = ["dep:qrcode"]
+# PDF417 through the `rxing` crate (Apache-2.0).
+pdf417 = ["dep:rxing"]
+# Data Matrix through the `rxing` crate (Apache-2.0).
+datamatrix = ["dep:rxing"]
 # PNG output through the small `png` crate.
 png = ["dep:png"]
 # The Laravel Rust integration: config section, service provider, response helpers.
@@ -26,6 +32,8 @@ minijinja = ["laravel", "laravel-rust/minijinja"]
 barcoders = { version = "2", default-features = false }
 laravel-rust = { version = "0.1", default-features = false, optional = true }
 png = { version = "0.18", optional = true }
+qrcode = { version = "0.15", default-features = false, optional = true }
+rxing = { version = "0.8", default-features = false, features = ["encoding_rs"], optional = true }
 thiserror = "2"
 
 [dev-dependencies]

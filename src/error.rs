@@ -65,6 +65,19 @@ pub enum Error {
         height: u64,
     },
 
+    /// The symbology needs a cargo feature that is turned off.
+    #[error("{symbology} needs the [{feature}] cargo feature of laravel-barcode")]
+    FeatureDisabled {
+        /// The symbology that cannot be encoded.
+        symbology: Symbology,
+        /// The cargo feature that provides it.
+        feature: &'static str,
+    },
+
+    /// A file could not be written.
+    #[error("could not write the file: {0}")]
+    Io(String),
+
     /// The PNG encoder failed.
     #[error("could not write the PNG: {0}")]
     Png(String),

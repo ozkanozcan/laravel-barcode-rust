@@ -1,0 +1,7 @@
+<div class="qr">{{ qrcode("https://example.com", width=4, ecc="Q", color="#003366") }}</div>
+<img src="{{ qrcode_uri("HELLO") }}" alt="qr">
+{{ datamatrix("DM-1", width=3) }}
+{{ pdf417("PDF417 payload", width=2) }}
+{{ barcode_html("4006381333931", type="EAN13") }}
+<img src="{{ barcode_png("SKU-1") }}" alt="png">
+{{ barcode("HELLO", type="QRCODE", margin=1) }}

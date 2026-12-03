@@ -19,6 +19,15 @@ impl Barcode {
         Ok(self.svg(data)?.with_header("content-type", "image/svg+xml"))
     }
 
+    /// Renders the `div` based HTML and wraps it in a `text/html` response.
+    ///
+    /// # Errors
+    ///
+    /// The errors of [`Barcode::html`].
+    pub fn html_response(&self, data: impl AsRef<str>) -> Result<Response> {
+        Ok(self.html(data)?.with_header("content-type", "text/html; charset=utf-8"))
+    }
+
     /// Renders a PNG and wraps it in an `image/png` response.
     ///
     /// # Errors

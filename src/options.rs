@@ -128,6 +128,92 @@ pub enum Symbology {
     /// Codabar (`CODABAR`): digits and `- $ : / . +`, between a start and a stop character from `A` to `D`.
     /// Without them `A` is used for both.
     Codabar,
+    /// Standard 2 of 5 with a check digit appended (`S25+`).
+    Standard2of5Checksum,
+    /// Extended Code 39 (`C39E`): all 128 ASCII characters, through two-character sequences.
+    Code39Extended,
+    /// Extended Code 39 with a modulo 43 check character (`C39E+`).
+    Code39ExtendedChecksum,
+    /// The two digit UPC/EAN supplement (`EAN2`).
+    Ean2,
+    /// The five digit UPC/EAN supplement (`EAN5`), usually a price.
+    Ean5,
+    /// UPC-E (`UPCE`): the zero suppressed form of UPC-A.
+    UpcE,
+    /// MSI Plessey (`MSI`): digits, no check digit.
+    Msi,
+    /// MSI Plessey with a modulo 11 check digit (`MSI+`).
+    MsiChecksum,
+    /// Code 11 (`CODE11`): digits and `-`, with the C check (and the K check from 10 digits).
+    Code11,
+    /// Pharmacode (`PHARMA`): an integer from 3 to 131070.
+    Pharmacode,
+    /// Two-track Pharmacode (`PHARMA2T`): an integer from 4 to 64570080.
+    Pharmacode2Track,
+    /// USPS POSTNET (`POSTNET`): ZIP digits, the check digit is added.
+    Postnet,
+    /// USPS PLANET (`PLANET`): digits, the check digit is added.
+    Planet,
+    /// Royal Mail 4-State Customer Code (`RMS4CC`): `0-9 A-Z`, start and stop bars and the check
+    /// character are added.
+    Rms4cc,
+    /// Dutch KIX (`KIX`): `0-9 A-Z`, the same bars as RMS4CC without start, stop and check.
+    Kix,
+    /// USPS Intelligent Mail barcode (`IMB`): 20 digits tracking code, optionally a dash and a
+    /// 5, 9 or 11 digit routing code.
+    Imb,
+    /// GS1-128 (`GS1-128`): Code 128 with FNC1 for GS1 Application Identifiers, given as
+    /// `(01)09501101530003(17)140704(10)AB-123`.
+    Gs1128,
+    /// QR code (`QRCODE`), two-dimensional. Needs the `qrcode` feature.
+    QrCode,
+    /// PDF417 (`PDF417`), stacked two-dimensional. Needs the `pdf417` feature.
+    Pdf417,
+    /// Data Matrix ECC 200 (`DATAMATRIX`), two-dimensional. Needs the `datamatrix` feature.
+    DataMatrix,
+}
+
+/// The error correction level of QR codes (`L` 7 %, `M` 15 %, `Q` 25 %, `H` 30 % of the codewords
+/// can be restored).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default)]
+pub enum EccLevel {
+    /// About 7 % recoverable.
+    L,
+    /// About 15 % recoverable.
+    #[default]
+    M,
+    /// About 25 % recoverable.
+    Q,
+    /// About 30 % recoverable.
+    H,
+}
+
+impl fmt::Display for EccLevel {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::L => "L",
+            Self::M => "M",
+            Self::Q => "Q",
+            Self::H => "H",
+        })
+    }
+}
+
+impl FromStr for EccLevel {
+    type Err = Error;
+
+    fn from_str(value: &str) -> Result<Self> {
+        match value.trim().to_ascii_uppercase().as_str() {
+            "L" => Ok(Self::L),
+            "M" => Ok(Self::M),
+            "Q" => Ok(Self::Q),
+            "H" => Ok(Self::H),
+            _ => Err(Error::InvalidOption {
+                option: "error correction level",
+                value: value.to_owned(),
+            }),
+        }
+    }
 }
 
 impl Symbology {
@@ -147,7 +233,34 @@ impl Symbology {
         Self::ItfChecksum,
         Self::Standard2of5,
         Self::Codabar,
+        Self::Standard2of5Checksum,
+        Self::Code39Extended,
+        Self::Code39ExtendedChecksum,
+        Self::Ean2,
+        Self::Ean5,
+        Self::UpcE,
+        Self::Msi,
+        Self::MsiChecksum,
+        Self::Code11,
+        Self::Pharmacode,
+        Self::Pharmacode2Track,
+        Self::Postnet,
+        Self::Planet,
+        Self::Rms4cc,
+        Self::Kix,
+        Self::Imb,
+        Self::Gs1128,
+        Self::QrCode,
+        Self::Pdf417,
+        Self::DataMatrix,
     ];
+
+    /// Whether this is a two-dimensional code (QR code, PDF417, Data Matrix), which `$w` and `$h`
+    /// of `DNS2D` size per module instead of per bar.
+    #[must_use]
+    pub const fn is_matrix(self) -> bool {
+        matches!(self, Self::QrCode | Self::Pdf417 | Self::DataMatrix)
+    }
 
     /// The short name used by `milon/barcode`.
     #[must_use]
@@ -167,6 +280,26 @@ impl Symbology {
             Self::ItfChecksum => "I25+",
             Self::Standard2of5 => "S25",
             Self::Codabar => "CODABAR",
+            Self::Standard2of5Checksum => "S25+",
+            Self::Code39Extended => "C39E",
+            Self::Code39ExtendedChecksum => "C39E+",
+            Self::Ean2 => "EAN2",
+            Self::Ean5 => "EAN5",
+            Self::UpcE => "UPCE",
+            Self::Msi => "MSI",
+            Self::MsiChecksum => "MSI+",
+            Self::Code11 => "CODE11",
+            Self::Pharmacode => "PHARMA",
+            Self::Pharmacode2Track => "PHARMA2T",
+            Self::Postnet => "POSTNET",
+            Self::Planet => "PLANET",
+            Self::Rms4cc => "RMS4CC",
+            Self::Kix => "KIX",
+            Self::Imb => "IMB",
+            Self::Gs1128 => "GS1-128",
+            Self::QrCode => "QRCODE",
+            Self::Pdf417 => "PDF417",
+            Self::DataMatrix => "DATAMATRIX",
         }
     }
 }
@@ -202,6 +335,26 @@ impl FromStr for Symbology {
             "i25" | "itf" | "interleaved2of5" => Ok(Self::Itf),
             "i25+" | "itf+" | "itfchecksum" => Ok(Self::ItfChecksum),
             "s25" | "standard2of5" | "industrial2of5" => Ok(Self::Standard2of5),
+            "s25+" | "standard2of5+" | "standard2of5checksum" => Ok(Self::Standard2of5Checksum),
+            "c39e" | "code39e" | "code39extended" => Ok(Self::Code39Extended),
+            "c39e+" | "code39e+" | "code39extended+" | "code39extendedchecksum" => Ok(Self::Code39ExtendedChecksum),
+            "ean2" => Ok(Self::Ean2),
+            "ean5" => Ok(Self::Ean5),
+            "upce" => Ok(Self::UpcE),
+            "msi" => Ok(Self::Msi),
+            "msi+" | "msichecksum" => Ok(Self::MsiChecksum),
+            "code11" => Ok(Self::Code11),
+            "pharma" | "pharmacode" => Ok(Self::Pharmacode),
+            "pharma2t" | "pharmacode2t" | "pharmacode2track" => Ok(Self::Pharmacode2Track),
+            "postnet" => Ok(Self::Postnet),
+            "planet" => Ok(Self::Planet),
+            "rms4cc" | "rm4scc" => Ok(Self::Rms4cc),
+            "kix" => Ok(Self::Kix),
+            "imb" | "onecode" => Ok(Self::Imb),
+            "gs1128" | "ean128" | "ucc128" => Ok(Self::Gs1128),
+            "qrcode" | "qr" => Ok(Self::QrCode),
+            "pdf417" => Ok(Self::Pdf417),
+            "datamatrix" | "dm" => Ok(Self::DataMatrix),
             "codabar" | "nw7" => Ok(Self::Codabar),
             _ => Err(Error::InvalidOption {
                 option: "barcode type",

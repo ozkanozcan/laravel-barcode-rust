@@ -404,7 +404,7 @@ mod png_output {
 
 #[test]
 fn symbology_all_lists_every_variant_once_and_round_trips() {
-    // The exhaustive match fails to compile when a variant is added without updating `ALL`.
+    // The exhaustive match fails to compile when a variant is added without updating this test.
     fn position(symbology: Symbology) -> usize {
         match symbology {
             Symbology::Code128 => 0,
@@ -421,10 +421,30 @@ fn symbology_all_lists_every_variant_once_and_round_trips() {
             Symbology::ItfChecksum => 11,
             Symbology::Standard2of5 => 12,
             Symbology::Codabar => 13,
+            Symbology::Standard2of5Checksum => 14,
+            Symbology::Code39Extended => 15,
+            Symbology::Code39ExtendedChecksum => 16,
+            Symbology::Ean2 => 17,
+            Symbology::Ean5 => 18,
+            Symbology::UpcE => 19,
+            Symbology::Msi => 20,
+            Symbology::MsiChecksum => 21,
+            Symbology::Code11 => 22,
+            Symbology::Pharmacode => 23,
+            Symbology::Pharmacode2Track => 24,
+            Symbology::Postnet => 25,
+            Symbology::Planet => 26,
+            Symbology::Rms4cc => 27,
+            Symbology::Kix => 28,
+            Symbology::Imb => 29,
+            Symbology::Gs1128 => 30,
+            Symbology::QrCode => 31,
+            Symbology::Pdf417 => 32,
+            Symbology::DataMatrix => 33,
         }
     }
 
-    assert_eq!(Symbology::ALL.len(), 14);
+    assert_eq!(Symbology::ALL.len(), 34);
     for (index, symbology) in Symbology::ALL.iter().enumerate() {
         assert_eq!(position(*symbology), index);
         assert_eq!(symbology.as_str().parse::<Symbology>().unwrap(), *symbology);

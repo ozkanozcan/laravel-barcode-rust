@@ -4,6 +4,31 @@ All notable changes to this project are documented here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project follows
 [Semantic Versioning](https://semver.org/) (0.x releases may change the API between minor versions).
 
+## [0.2.0] - 2026-12-02
+
+Covers the feature set of `milon/barcode`: every type of `DNS1D` and `DNS2D`.
+
+### Added
+
+- 2D codes: `QRCODE` (error correction `L`, `M`, `Q`, `H` through `Barcode::ecc_level`), `PDF417` and `DATAMATRIX`,
+  behind the new default features `qrcode` (`qrcode` crate), `pdf417` and `datamatrix` (`rxing` crate). Modules are
+  sized with `module_width` and the new `module_height`, the border with `matrix_quiet_zone`.
+- 1D and postal types: `C39E`, `C39E+`, `S25+`, `EAN2`, `EAN5`, `UPCE`, `MSI`, `MSI+`, `CODE11`, `PHARMA`, `PHARMA2T`,
+  `POSTNET`, `PLANET`, `RMS4CC`, `KIX`, `IMB` (Intelligent Mail) and `GS1-128`.
+- HTML output (`Barcode::html`, `div` based like `getBarcodeHTML()`), `png_base64`, `write_png` and `write_svg`.
+- `Encoded::columns`, `rows` and `is_matrix`, `Symbology::is_matrix`, `EccLevel`, `Error::FeatureDisabled` and `Error::Io`.
+- Laravel: `BARCODE_MARGIN_2D`, `BARCODE_MODULE_HEIGHT` and `BARCODE_ECC`, `Barcode::html_response`, and the view
+  functions `qrcode`, `qrcode_uri`, `datamatrix`, `datamatrix_uri`, `pdf417`, `pdf417_uri`, `barcode_html` and
+  `barcode_png` (plus the keyword arguments `module_height` and `ecc` on every function).
+- `NOTICE` file crediting `milon/barcode` and the third-party crates.
+
+### Changed
+
+- `Symbology` has new variants and `Symbology::ALL` lists them all. Code that matches on `Symbology` exhaustively needs
+  new arms. `Encoded::modules` of a 2D code is the grid row by row.
+- `BarcodeConfig` has the new fields `matrix_quiet_zone`, `module_height` and `ecc_level`.
+- `quiet_zone` now documents that it applies to 1D codes only.
+
 ## [0.1.2] - 2026-12-02
 
 ### Added

@@ -1,17 +1,14 @@
 use std::fmt::Write as _;
 
 use crate::barcode::RenderOptions;
+use crate::draw::{self, FONT_SIZE};
 use crate::encode::Encoded;
 use crate::error::Result;
 use crate::options::Color;
 
-const TEXT_HEIGHT: u32 = 16;
-const FONT_SIZE: u32 = 12;
-
 pub(crate) fn render(encoded: &Encoded, options: &RenderOptions, prolog: bool) -> Result<String> {
-    let show_text = options.show_text && !encoded.text().is_empty();
-    let (width, height) = options.dimensions(encoded.modules().len(), if show_text { TEXT_HEIGHT } else { 0 })?;
-    let module = options.module_width;
+    let drawing = draw::layout(encoded, options, true)?;
+    let (width, height) = (drawing.width, drawing.height);
     let mut svg = String::new();
 
     if prolog {
@@ -33,37 +30,23 @@ pub(crate) fn render(encoded: &Encoded, options: &RenderOptions, prolog: bool) -
 
     let _ = write!(svg, "<path{} d=\"", fill(options.foreground));
 
-    let modules = encoded.modules();
-    let mut index = 0;
-
-    while index < modules.len() {
-        if !modules[index] {
-            index += 1;
-            continue;
-        }
-
-        let start = index;
-
-        while index < modules.len() && modules[index] {
-            index += 1;
-        }
-
-        let x = (options.quiet_zone as usize + start) * module as usize;
-        let run = (index - start) * module as usize;
-
-        let _ = write!(svg, "M{x},0h{run}v{}h-{run}z", options.height);
+    for rect in &drawing.rects {
+        let _ = write!(
+            svg,
+            "M{},{}h{}v{}h-{}z",
+            rect.x, rect.y, rect.width, rect.height, rect.width
+        );
     }
 
     svg.push_str("\"/>");
 
-    if show_text {
+    if let Some((text, baseline)) = &drawing.label {
         let _ = write!(
             svg,
-            "<text x=\"{}\" y=\"{}\" text-anchor=\"middle\" font-family=\"monospace\" font-size=\"{FONT_SIZE}\"{}>{}</text>",
+            "<text x=\"{}\" y=\"{baseline}\" text-anchor=\"middle\" font-family=\"monospace\" font-size=\"{FONT_SIZE}\"{}>{}</text>",
             f64::from(width) / 2.0,
-            options.height + TEXT_HEIGHT - 4,
             fill(options.foreground),
-            escape(encoded.text())
+            escape(text)
         );
     }
 
@@ -88,7 +71,7 @@ fn fill(color: Color) -> String {
     }
 }
 
-fn escape(text: &str) -> String {
+pub(crate) fn escape(text: &str) -> String {
     let mut out = String::with_capacity(text.len());
 
     for character in text.chars() {
