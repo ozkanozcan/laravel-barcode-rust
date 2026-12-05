@@ -7,7 +7,7 @@ more), QR codes, PDF417 and Data Matrix, as SVG, PNG, HTML and base64, with type
 view functions and response helpers. It is the Rust counterpart of the PHP package
 [`milon/barcode`](https://github.com/milon/barcode) (`DNS1D` and `DNS2D`). The builder works without the framework too.
 
-> **Beta notice.** Laravel Rust (`laravel-rust` 0.1.x) is in beta and its API may change before 1.0. All framework
+> **Beta notice.** Laravel Rust (`laravel-rust` 0.1.x and 0.2.x) is in beta and its API may change before 1.0. All framework
 > code in this crate lives in the `integration` module behind the `laravel` feature, so a framework change only
 > touches that layer. The core builder does not depend on the framework.
 

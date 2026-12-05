@@ -1,6 +1,6 @@
 [package]
 name = "laravel-barcode"
-version = "0.2.0"
+version = "0.2.1"
 edition = "2024"
 rust-version = "1.99"
 license = "MIT"
@@ -30,7 +30,7 @@ minijinja = ["laravel", "laravel-rust/minijinja"]
 
 [dependencies]
 barcoders = { version = "2", default-features = false }
-laravel-rust = { version = "0.1", default-features = false, optional = true }
+laravel-rust = { version = ">=0.1, <0.3", default-features = false, optional = true }
 png = { version = "0.18", optional = true }
 qrcode = { version = "0.15", default-features = false, optional = true }
 rxing = { version = "0.8", default-features = false, features = ["encoding_rs"], optional = true }
